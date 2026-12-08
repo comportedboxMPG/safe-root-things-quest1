@@ -1,0 +1,5 @@
+#!/bin/sh
+# Mock of Android getprop: reads KEY=VALUE lines from $MOCK_STATE/props.
+echo "$(basename "$0") $*" >> "$MOCK_STATE/calls.log"
+[ $# -eq 0 ] && { sed 's/^\([^=]*\)=\(.*\)$/[\1]: [\2]/' "$MOCK_STATE/props"; exit 0; }
+sed -n "s/^$1=//p" "$MOCK_STATE/props" | head -n 1

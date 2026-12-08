@@ -1,0 +1,37 @@
+name: Quest 1 script tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install shellcheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: ShellCheck (POSIX sh, warnings and above)
+        working-directory: things/quest1
+        run: shellcheck -x -s sh -S warning *.sh lib/*.sh ../../tests/run-tests.sh ../../tests/mocks/bin/*
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        shell: [sh, bash, mksh]
+        exclude:
+          - os: macos-latest
+            shell: mksh
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mksh (the shell used by the headset's /system/bin/sh)
+        if: matrix.shell == 'mksh'
+        run: sudo apt-get update && sudo apt-get install -y mksh
+      - name: Run mocked test suite
+        run: sh tests/run-tests.sh ${{ matrix.shell }}

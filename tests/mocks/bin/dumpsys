@@ -1,0 +1,19 @@
+#!/bin/sh
+# Mock of dumpsys for 'package <pkg>' and 'battery'.
+echo "$(basename "$0") $*" >> "$MOCK_STATE/calls.log"
+case "$1" in
+  battery) printf 'Current Battery Service state:\n  AC powered: false\n  level: %s\n' "$(cat "$MOCK_STATE/battery_level" 2>/dev/null || echo 77)" ;;
+  package)
+    echo "Packages:"
+    echo "  Package [$2] (abc123):"
+    for c in $(cat "$MOCK_STATE/known_components" 2>/dev/null); do echo "      $2/$c"; done
+    echo "    User 0: ceDataInode=1 installed=true hidden=false"
+    dis=""; en=""
+    for f in "$MOCK_STATE"/components/*; do
+      [ -f "$f" ] || continue
+      case $(cat "$f") in disabled) dis="$dis $(basename "$f")" ;; enabled) en="$en $(basename "$f")" ;; esac
+    done
+    if [ -n "$dis" ]; then echo "      disabledComponents:"; for c in $dis; do echo "        $c"; done; fi
+    if [ -n "$en" ]; then echo "      enabledComponents:"; for c in $en; do echo "        $c"; done; fi
+    echo "    Queries:" ;;
+esac

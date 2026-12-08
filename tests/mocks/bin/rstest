@@ -1,0 +1,4 @@
+#!/bin/sh
+echo "$(basename "$0") $*" >> "$MOCK_STATE/calls.log"
+echo "Controller: left  firmware=mock  battery=90"
+echo "Controller: right firmware=mock  battery=85"

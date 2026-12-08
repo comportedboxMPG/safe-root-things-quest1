@@ -1,0 +1,17 @@
+#!/bin/sh
+# Mock of the Oculus preference tool. Values live in $MOCK_STATE/prefs/KEY.
+#   $MOCK_STATE/getc_unsupported  -> --getc prints usage, exit 0 (old tool)
+#   $MOCK_STATE/getc_format=kv     -> --getc prints "KEY: value"
+#   $MOCK_STATE/setc_ignored       -> --setc accepted but has no effect
+echo "$(basename "$0") $*" >> "$MOCK_STATE/calls.log"
+p="$MOCK_STATE/prefs"
+case "$1" in
+  --getc)
+    if [ -f "$MOCK_STATE/getc_unsupported" ]; then echo "usage: oculuspreferences --setc <key> <value>"; exit 0; fi
+    [ -f "$p/$2" ] || { echo "Unknown config key: $2" >&2; exit 1; }
+    if [ "$(cat "$MOCK_STATE/getc_format" 2>/dev/null)" = kv ]; then echo "$2: $(cat "$p/$2")"; else cat "$p/$2"; fi ;;
+  --setc)
+    [ -f "$MOCK_STATE/setc_ignored" ] && exit 0
+    mkdir -p "$p"; echo "$3" > "$p/$2" ;;
+  *) echo "usage" >&2; exit 2 ;;
+esac

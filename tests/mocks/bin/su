@@ -1,0 +1,5 @@
+#!/bin/sh
+# Mock su: grants root only when $MOCK_STATE/su_grants exists.
+echo "$(basename "$0") $*" >> "$MOCK_STATE/calls.log"
+[ -f "$MOCK_STATE/su_grants" ] || { echo "Permission denied" >&2; exit 1; }
+[ "$1" = -c ] && { shift; echo 0 > "$MOCK_STATE/uid"; sh -c "$*"; rc=$?; echo 2000 > "$MOCK_STATE/uid"; exit $rc; }

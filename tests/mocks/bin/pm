@@ -1,0 +1,18 @@
+#!/bin/sh
+# Mock of pm. Installed packages: files in $MOCK_STATE/packages/.
+# Component states: $MOCK_STATE/components/<class> = enabled|disabled.
+echo "$(basename "$0") $*" >> "$MOCK_STATE/calls.log"
+case "$1" in
+  path) [ -f "$MOCK_STATE/packages/$2" ] && echo "package:/system/priv-app/$2/$2.apk"; exit 0 ;;
+  enable|disable-user|default-state)
+    act=$1; shift
+    [ "$1" = --user ] && shift 2
+    cls=${1#*/}
+    mkdir -p "$MOCK_STATE/components"
+    case $act in
+      enable) echo enabled > "$MOCK_STATE/components/$cls" ;;
+      disable-user) echo disabled > "$MOCK_STATE/components/$cls" ;;
+      default-state) rm -f "$MOCK_STATE/components/$cls" ;;
+    esac
+    echo "Component {$1} new state: $act" ;;
+esac

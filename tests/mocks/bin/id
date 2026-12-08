@@ -1,0 +1,3 @@
+#!/bin/sh
+# Mock of toybox id: uid from $MOCK_STATE/uid (default 2000 = adb shell).
+if [ "$1" = -u ]; then cat "$MOCK_STATE/uid" 2>/dev/null || echo 2000; else echo "uid=$(cat "$MOCK_STATE/uid" 2>/dev/null || echo 2000)"; fi
