@@ -1,5 +1,16 @@
 #!/bin/sh
-# Mock su: grants root only when $MOCK_STATE/su_grants exists.
-echo "$(basename "$0") $*" >> "$MOCK_STATE/calls.log"
+# Mock su (Magisk-style `su -c CMD`). Grants root only when
+# $MOCK_STATE/su_grants exists; runs CMD with uid 0 and the context in
+# $MOCK_STATE/su_ctx (default u:r:magisk:s0), then switches back.
+echo "su $*" >> "$MOCK_STATE/calls.log"
 [ -f "$MOCK_STATE/su_grants" ] || { echo "Permission denied" >&2; exit 1; }
-[ "$1" = -c ] && { shift; echo 0 > "$MOCK_STATE/uid"; sh -c "$*"; rc=$?; echo 2000 > "$MOCK_STATE/uid"; exit $rc; }
+[ "$1" = -c ] || exit 1
+shift
+old_uid=$(cat "$MOCK_STATE/uid"); old_ctx=$(cat "$MOCK_STATE/selinux_ctx" 2>/dev/null)
+echo 0 > "$MOCK_STATE/uid"
+cat "$MOCK_STATE/su_ctx" 2>/dev/null > "$MOCK_STATE/selinux_ctx" || echo "u:r:magisk:s0" > "$MOCK_STATE/selinux_ctx"
+[ -s "$MOCK_STATE/selinux_ctx" ] || echo "u:r:magisk:s0" > "$MOCK_STATE/selinux_ctx"
+sh -c "$*"; rc=$?
+echo "$old_uid" > "$MOCK_STATE/uid"
+if [ -n "$old_ctx" ]; then echo "$old_ctx" > "$MOCK_STATE/selinux_ctx"; else rm -f "$MOCK_STATE/selinux_ctx"; fi
+exit $rc

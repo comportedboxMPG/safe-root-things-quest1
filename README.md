@@ -26,9 +26,16 @@ The upstream files are kept unchanged in [`things/`](things/).
 - A Quest 1 on final firmware, with developer mode and USB debugging enabled, and `adb`
   on your computer.
 - **Read-only utilities** need only `adb shell`.
-- **Setting changes need a headset that is already rooted** (`su` available). This
-  project does not provide, link to or run root exploits, bootloader unlocks or
-  firmware changes.
+- **Setting changes need a headset that is already rooted.** Supported:
+  - a **QuestStack** root shell (`adb shell` is uid 0; temporary, ends at reboot)
+  - **Magisk**, **KernelSU** or **APatch**: scripts call `su` for you, so accept the
+    prompt in the headset
+  - any other `su`
+
+  See [root support](things/quest1/docs/root-support.md). This project does not
+  include or run root exploits, unlock bootloaders or patch firmware. Use
+  [QuestStack](https://github.com/starseed12345/QuestStack) or Magisk themselves for
+  that.
 
 ## Quick start
 ```sh
@@ -37,8 +44,9 @@ adb shell
 cd /data/local/tmp/srt-quest1
 sh detect-device.sh        # confirms Quest 1, Android 10, root state, tools
 sh compat-report.sh        # read-only check of every feature on YOUR headset
-su                         # only for setting changes
+sh root-status.sh          # QuestStack root shell / Magisk / KernelSU / APatch?
 sh panel-scaling.sh --dry-run
+sh panel-scaling.sh --enable    # with Magisk etc. this calls su for you
 sh panel-scaling.sh --enable
 sh panel-scaling.sh --restore
 ```
@@ -74,7 +82,7 @@ _None yet._ For the same reason.
 |---|---|---|---|
 | Device detection / info | [`detect-device.sh`](things/quest1/detect-device.sh) | [utilities](things/quest1/docs/utilities.md) | new |
 | Firmware compatibility report | [`compat-report.sh`](things/quest1/compat-report.sh) | [utilities](things/quest1/docs/utilities.md) | new |
-| Root-status detection | [`root-status.sh`](things/quest1/root-status.sh) | [utilities](things/quest1/docs/utilities.md) | new |
+| Root-status detection (QuestStack, Magisk, KernelSU, APatch, su) | [`root-status.sh`](things/quest1/root-status.sh) | [root support](things/quest1/docs/root-support.md) | new |
 | Battery diagnostics | [`battery-info.sh`](things/quest1/battery-info.sh) | [utilities](things/quest1/docs/utilities.md) | new |
 | Performance diagnostics | [`perf-info.sh`](things/quest1/perf-info.sh) | [utilities](things/quest1/docs/utilities.md) | new |
 | Controller info | [`controller-info.sh`](things/quest1/controller-info.sh) | [utilities](things/quest1/docs/utilities.md) | [`controllerinfo.md`](things/controllerinfo.md) |

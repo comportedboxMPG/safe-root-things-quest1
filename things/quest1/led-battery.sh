@@ -84,9 +84,11 @@ srt_led_backup
 srt_led_take
 if [ "$SRT_DRY_RUN" = 1 ]; then
     # shellcheck disable=SC2046
-    srt_led_set $(colour_for "$lvl")
+    srt_led_first_set $(colour_for "$lvl")
     exit 0
 fi
+# shellcheck disable=SC2046
+srt_led_first_set $(colour_for "$lvl")
 srt_led_loop_start
 srt_info "Battery LED running (pid $$). Ctrl+C to stop."
 cycles=0

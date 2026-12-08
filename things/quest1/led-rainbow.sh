@@ -53,10 +53,11 @@ srt_led_require
 srt_led_backup
 srt_led_take
 if [ "$SRT_DRY_RUN" = 1 ]; then
-    srt_led_set 255 0 0
+    srt_led_first_set 255 0 0
     srt_info "[dry-run] would loop red -> green -> blue every ${DELAY}s per step until stopped."
     exit 0
 fi
+srt_led_first_set 255 0 0
 srt_led_loop_start
 srt_info "Rainbow LED running (pid $$). Ctrl+C to stop."
 cycles=0

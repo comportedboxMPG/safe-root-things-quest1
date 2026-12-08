@@ -144,9 +144,18 @@ srt_led_set() {
     _r=$(( $(srt_clamp255 "$1") * SRT_LED_RMAX / 255 ))
     _g=$(( $(srt_clamp255 "$2") * SRT_LED_GMAX / 255 ))
     _bb=$(( $(srt_clamp255 "$3") * SRT_LED_BMAX / 255 ))
-    srt_write "$_r" "$(srt_led_dir)/$SRT_LED_R/brightness"
-    srt_write "$_g" "$(srt_led_dir)/$SRT_LED_G/brightness"
-    srt_write "$_bb" "$(srt_led_dir)/$SRT_LED_B/brightness"
+    srt_write "$_r" "$(srt_led_dir)/$SRT_LED_R/brightness" || return 1
+    srt_write "$_g" "$(srt_led_dir)/$SRT_LED_G/brightness" || return 1
+    srt_write "$_bb" "$(srt_led_dir)/$SRT_LED_B/brightness" || return 1
+}
+
+# First write of a session: if the kernel/SELinux refuses it, put back what
+# was saved and stop, instead of looping over writes that do nothing.
+srt_led_first_set() {
+    srt_led_set "$@" && return 0
+    [ "$SRT_DRY_RUN" = 1 ] || rm -f "$(srt_led_pidfile)"
+    srt_led_restore >/dev/null 2>&1 || true
+    srt_die "$SRT_E_GENERAL" "The LED write was refused, so nothing was left changed."
 }
 
 # ------------------------------------------------------ background loops

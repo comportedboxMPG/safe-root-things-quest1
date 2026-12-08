@@ -1,0 +1,3 @@
+#!/bin/sh
+# Mock of getenforce: $MOCK_STATE/selinux_mode, default Enforcing.
+cat "$MOCK_STATE/selinux_mode" 2>/dev/null || echo Enforcing

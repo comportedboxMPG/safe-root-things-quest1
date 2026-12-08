@@ -1,7 +1,7 @@
 # Hulk UI (Quest 1)
 
 **Script:** [`hulk-ui.sh`](../hulk-ui.sh) · **Upstream:** [`things/hulkui.md`](../../hulkui.md)
-**Status:** Untested on hardware · **Needs:** existing root, `oculuspreferences`
+**Status:** Untested on hardware · **Needs:** existing root ([any supported method](root-support.md)), `oculuspreferences`
 
 | | |
 |---|---|
@@ -25,7 +25,7 @@ the shell probably ignores the key.
 ```sh
 sh hulk-ui.sh --check            # read-only, no root needed
 sh hulk-ui.sh --dry-run          # preview --enable
-su
+# root: QuestStack root shell, or Magisk/KernelSU/APatch (su is called for you)
 sh hulk-ui.sh --enable
 sh hulk-ui.sh --disable
 sh hulk-ui.sh --restore          # writes back the saved original value

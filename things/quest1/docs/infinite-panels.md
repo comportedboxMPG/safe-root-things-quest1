@@ -1,7 +1,7 @@
 # Infinite floating panels (Quest 1)
 
 **Script:** [`infinite-panels.sh`](../infinite-panels.sh) · **Upstream:** [`things/infinitefloatingpanels.md`](../../infinitefloatingpanels.md)
-**Status:** Untested on hardware · **Needs:** existing root, `oculuspreferences`
+**Status:** Untested on hardware · **Needs:** existing root ([any supported method](root-support.md)), `oculuspreferences`
 
 | | |
 |---|---|
@@ -25,7 +25,7 @@ the shell probably ignores the key.
 ```sh
 sh infinite-panels.sh --check            # read-only, no root needed
 sh infinite-panels.sh --dry-run          # preview --enable
-su
+# root: QuestStack root shell, or Magisk/KernelSU/APatch (su is called for you)
 sh infinite-panels.sh --enable
 sh infinite-panels.sh --disable
 sh infinite-panels.sh --restore          # writes back the saved original value

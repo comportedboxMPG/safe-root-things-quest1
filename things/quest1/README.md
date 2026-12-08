@@ -13,7 +13,9 @@ cd /data/local/tmp/srt-quest1
 sh detect-device.sh          # first, always
 sh compat-report.sh          # read-only check of every feature
 ```
-For root-only actions, run `su` first (needs an already-rooted headset).
+Root-only actions work from a QuestStack root shell directly. With Magisk, KernelSU,
+APatch or another `su`, they call `su` for you; accept the prompt in the headset.
+Set `SRT_NO_SU=1` to stop that. See [docs/root-support.md](docs/root-support.md).
 
 ## Common options
 | Option | Meaning |
@@ -37,11 +39,11 @@ folder loses the ability to `--restore`, so restore first.
 | Code | Meaning |
 |---|---|
 | 0 | OK |
-| 1 | the command ran but failed or did not take effect |
+| 1 | the command ran but failed or did not take effect (for example, a write refused by SELinux) |
 | 2 | bad option |
 | 3 | not an original Quest (monterey) |
 | 4 | unsupported firmware (not Android 10 / API 29) |
-| 5 | needs root |
+| 5 | needs root, or su refused |
 | 6 | interface, command or key missing on this headset (nothing changed) |
 | 7 | `--restore` with no saved original |
 
@@ -55,5 +57,5 @@ charger/power_supply/thermal nodes.
 [LEDs](docs/leds.md) · [Panel scaling](docs/panel-scaling.md) · [Infinite panels](docs/infinite-panels.md) ·
 [Hulk UI](docs/hulk-ui.md) · [Teleport anywhere](docs/teleport-anywhere.md) ·
 [No controller requirement](docs/no-controller-join.md) · [Void transition](docs/void-transition.md) ·
-[Floating bar](docs/floating-bar.md) · [draw_frame](docs/drawframe.md) · [Utilities](docs/utilities.md) ·
+[Floating bar](docs/floating-bar.md) · [Root support](docs/root-support.md) · [draw_frame](docs/drawframe.md) · [Utilities](docs/utilities.md) ·
 [Not ported](docs/unsupported.md)

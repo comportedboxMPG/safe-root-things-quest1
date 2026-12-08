@@ -1,6 +1,6 @@
 # Quest 1 compatibility report
 
-_Last updated: 2026-12-07 · Applies to: original Oculus Quest (2019), codename `monterey`_
+_Last updated: 2026-12-08 · Applies to: original Oculus Quest (2019), codename `monterey`_
 
 ## How to read this report
 - **Working**: confirmed on a real Quest 1, with evidence linked here.
@@ -51,7 +51,7 @@ also checks for its own interfaces.
 | Controller info | `controller-info.sh` | Untested | no | `rstest` binary |
 | Battery diagnostics | `battery-info.sh` | Untested | no | read-only sysfs and `dumpsys` |
 | Device info / detection | `detect-device.sh` | Untested | no | `getprop` |
-| Root-status detection | `root-status.sh` | Untested | no | `id`, `su`, `magisk`, boot props |
+| Root-status detection | `root-status.sh` | Untested | no | `id -u`/`-Z`, `su`, `magisk`, `ksud`, `apd`, `/data/adb`, boot props, `getenforce` |
 | Performance diagnostics | `perf-info.sh` | Untested | no | `/proc`, cpufreq, thermal, kgsl |
 | Firmware compatibility report | `compat-report.sh` | Untested | no | everything above, read-only |
 | Navigator background fog | — | Unsupported on Quest 1 | | no Navigator in Quest 1 shell |
@@ -72,15 +72,17 @@ Reasons for each unsupported row: [unsupported.md](unsupported.md).
    brightness writes?
 4. Which ControlBar component, if any, is in the Quest 1 `com.oculus.vrshell`?
 5. Are `rstest` and `draw_frame` present in the Quest 1 system image?
+6. Does QuestStack's root shell keep the `u:r:shell:s0` SELinux context, and does that
+   block LED writes or `oculuspreferences`?
 
 ## Testing
-`tests/run-tests.sh [shell]` runs 375 assertions against mocks of `getprop`, `id`,
-`oculuspreferences`, `am`, `pm`, `dumpsys`, `rstest`, `draw_frame` and `su`, using a
+`tests/run-tests.sh [shell]` runs 434 assertions against mocks of `getprop`, `id`,
+`getenforce`, `oculuspreferences`, `am`, `pm`, `dumpsys`, `rstest`, `draw_frame`, `magisk` and `su`, using a
 fake sysfs tree. The sandbox `PATH` contains only those mocks and basic tools, so
 nothing on the host can leak in. It covers:
 syntax, `--help`/bad options, device detection (Quest 1, Quest 2/3, missing
 `getprop`), unsupported firmware (API 25, unreadable API, non-reference build),
-non-root refusal, root writes, missing keys/tools/sysfs paths, `--dry-run` making no
+non-root refusal, root writes, root methods (QuestStack-style root shell, Magisk/KernelSU/APatch auto-`su` with argument and environment forwarding, su refused, `SRT_NO_SU`, unlocked-but-unrooted, SELinux-refused writes), missing keys/tools/sysfs paths, `--dry-run` making no
 changes, rollback to the exact saved value (booleans, a non-default original,
 integers, LED brightness and trigger, component `default` vs `enabled` state), loop
 stop/restore, and read-only utilities.

@@ -2,7 +2,9 @@
 
 **Scripts:** [`led-rainbow.sh`](../led-rainbow.sh), [`led-battery.sh`](../led-battery.sh), [`led-color.sh`](../led-color.sh)
 **Upstream:** [`things/colours.sh`](../../colours.sh), [`things/powerindicatorled.sh`](../../powerindicatorled.sh) (kept unchanged)
-**Status:** Untested on hardware · **Needs:** existing root, kernel LED class devices for red/green/blue
+**Status:** Untested on hardware · **Needs:** existing root ([QuestStack, Magisk, KernelSU, APatch](root-support.md)), kernel LED class devices for red/green/blue
+
+If SELinux refuses the first write (possible in a QuestStack root shell), the script restores the LED and explains why. See [root-support.md](root-support.md#selinux).
 
 ## What is known about the Quest 1 LED
 - Upstream writes `/sys/class/leds/{red,green,blue}/brightness` on Quest 2/3.
@@ -26,7 +28,7 @@ event.
 ## Usage
 ```sh
 sh led-rainbow.sh --check           # lists every LED class device (read-only)
-su
+# root: QuestStack root shell, or Magisk/KernelSU/APatch (su is called for you)
 sh led-rainbow.sh --enable          # foreground; Ctrl+C restores the LED
 nohup sh led-battery.sh --enable >/dev/null 2>&1 &   # keep running after adb exits
 sh led-battery.sh --disable         # stop a running loop (it restores the LED)

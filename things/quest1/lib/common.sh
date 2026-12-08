@@ -34,6 +34,9 @@ SRT_REFERENCE_BUILD="49845030443200410"
 SRT_SYSFS_ROOT="${SRT_SYSFS_ROOT:-}"
 SRT_STATE_DIR="${SRT_STATE_DIR:-/data/local/tmp/srt-quest1/state}"
 SRT_DRY_RUN=0
+# Absolute path of the running script (callers set SRT_DIR before sourcing).
+SRT_SCRIPT="${SRT_DIR:-.}/$(basename "$0")"
+SRT_ORIG_ARGS=""
 
 # ------------------------------------------------------------------ output
 srt_info()  { printf '%s\n' "$*"; }
@@ -56,7 +59,10 @@ srt_write() { # value file
         printf '[dry-run] echo %s > %s\n' "$1" "$2"
         return 0
     fi
-    printf '%s\n' "$1" > "$2"
+    if ! { printf '%s\n' "$1" > "$2"; } 2>/dev/null; then
+        srt_write_failed "$2"
+        return 1
+    fi
 }
 
 srt_have() { command -v "$1" >/dev/null 2>&1; }
@@ -124,15 +130,115 @@ srt_uid() { id -u 2>/dev/null || echo unknown; }
 
 srt_is_root() { [ "$(srt_uid)" = 0 ]; }
 
+# Bootloader state as reported by the bootloader (read-only props).
+srt_bootloader_state() {
+    _lk=$(srt_prop ro.boot.flash.locked)
+    _vb=$(srt_prop ro.boot.verifiedbootstate)
+    if [ "$_lk" = 0 ] || [ "$_vb" = orange ]; then echo unlocked
+    elif [ "$_lk" = 1 ] || [ "$_vb" = green ]; then echo locked
+    else echo unknown; fi
+}
+
+srt_selinux_mode() {
+    if srt_have getenforce; then srt_trim "$(getenforce 2>/dev/null)"; else echo unknown; fi
+}
+
+srt_selinux_context() {
+    _ctx=$(id -Z 2>/dev/null) || _ctx=""
+    [ -n "$_ctx" ] || _ctx=$(cat /proc/self/attr/current 2>/dev/null | tr -d '\0') || _ctx=""
+    printf '%s' "${_ctx:-unknown}"
+}
+
+# Works out how this headset is rooted. Sets SRT_ROOT_METHOD to one of
+#   root-shell  this shell is uid 0 and there is no su (QuestStack/ionstack
+#               temporary root, or adb root on a debug build)
+#   su-session  this shell is uid 0 and su exists (you already ran su)
+#   magisk | kernelsu | apatch | su   a su provider exists, shell not root yet
+#   none        no root found
+# and SRT_ROOT_PROVIDER to a human-readable description.
+srt_root_method() {
+    _adb=$(srt_sys /data/adb)
+    SRT_ROOT_PROVIDER=""
+    if srt_have magisk || [ -e "$_adb/magisk" ]; then
+        _v=$(magisk -v 2>/dev/null | tr -d '\r')
+        SRT_ROOT_PROVIDER="Magisk${_v:+ $_v}"
+    elif srt_have ksud || [ -e "$_adb/ksud" ]; then
+        SRT_ROOT_PROVIDER="KernelSU"
+    elif srt_have apd || [ -e "$_adb/apd" ]; then
+        SRT_ROOT_PROVIDER="APatch"
+    elif srt_have su; then
+        SRT_ROOT_PROVIDER="su ($(command -v su))"
+    fi
+    if srt_is_root; then
+        if srt_have su; then SRT_ROOT_METHOD=su-session; else SRT_ROOT_METHOD=root-shell; fi
+    else
+        case "$SRT_ROOT_PROVIDER" in
+            Magisk*) SRT_ROOT_METHOD=magisk ;;
+            KernelSU) SRT_ROOT_METHOD=kernelsu ;;
+            APatch) SRT_ROOT_METHOD=apatch ;;
+            su*) SRT_ROOT_METHOD=su ;;
+            *) SRT_ROOT_METHOD=none ;;
+        esac
+    fi
+}
+
+# Quote one argument for re-use inside sh -c / su -c.
+srt_quote() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+
+# Variables carried across su, because some su builds reset the environment.
+SRT_FORWARD_VARS="SRT_STATE_DIR SRT_SYSFS_ROOT SRT_LED_RED SRT_LED_GREEN SRT_LED_BLUE SRT_LED_INTERVAL SRT_LED_STEP_DELAY SRT_LED_MAX_CYCLES SRT_DRAWFRAME_HOLD SRT_DRAWFRAME_MAX_CYCLES"
+
+srt_su_works() { [ "$(su -c 'id -u' 2>/dev/null | tr -d '\r')" = 0 ]; }
+
+# Make sure the action runs as root:
+#  - already uid 0 (QuestStack root shell, or after `su`): carry on;
+#  - a su provider (Magisk, KernelSU, APatch, other): re-run this same
+#    script through `su -c`, so you do not have to type su yourself;
+#  - otherwise stop with an explanation. Set SRT_NO_SU=1 to never call su.
 srt_require_root() {
     srt_is_root && return 0
-    _hint="Run it from a root shell: adb shell, then su, then run the script."
-    srt_have su || _hint="No 'su' binary found. This feature needs a headset that is already rooted; this project does not provide root."
-    srt_die "$SRT_E_ROOT" "This action needs root (current uid: $(srt_uid)). $_hint"
+    if [ "${SRT_ELEVATED:-0}" = 1 ]; then
+        srt_die "$SRT_E_ROOT" "su ran this script but it is still uid $(srt_uid). Your su provider did not give a root shell."
+    fi
+    srt_root_method
+    if [ "${SRT_NO_SU:-0}" != 1 ] && srt_have su; then
+        srt_info "Not root (uid $(srt_uid)). Asking $SRT_ROOT_PROVIDER for root; accept the prompt inside the headset if one appears."
+        if srt_su_works; then
+            _cmd="SRT_ELEVATED=1"
+            for _v in $SRT_FORWARD_VARS; do
+                eval "_val=\${$_v:-}"
+                # shellcheck disable=SC2154
+                [ -n "$_val" ] && _cmd="$_cmd $_v=$(srt_quote "$_val")"
+            done
+            _cmd="$_cmd sh $(srt_quote "$SRT_SCRIPT") $SRT_ORIG_ARGS"
+            su -c "$_cmd"
+            exit $?
+        fi
+        srt_die "$SRT_E_ROOT" "$SRT_ROOT_PROVIDER did not grant root. In Magisk (or KernelSU/APatch), allow root for 'Shell' (com.android.shell), then try again, or run 'su' yourself first."
+    fi
+    if [ "${SRT_NO_SU:-0}" = 1 ] && srt_have su; then
+        srt_die "$SRT_E_ROOT" "This action needs root and SRT_NO_SU=1 is set. Run 'su' first."
+    fi
+    if [ "$(srt_bootloader_state)" = unlocked ]; then
+        srt_die "$SRT_E_ROOT" "This action needs root. The bootloader is unlocked (for example by QuestStack), but this shell is uid $(srt_uid) and there is no su. QuestStack's root shell is temporary and ends when the headset reboots, and its full unlock run factory-resets the headset. For persistent root you need a su provider such as Magisk. This project does not install one."
+    fi
+    srt_die "$SRT_E_ROOT" "This action needs root (current uid: $(srt_uid)), and no su binary was found. This feature needs a headset that is already rooted (a QuestStack root shell, or Magisk/KernelSU/APatch). This project does not provide root."
+}
+
+# Explain a failed write as root: usually SELinux, not file permissions.
+srt_write_failed() { # file
+    _m=$(srt_selinux_mode); _c=$(srt_selinux_context)
+    srt_err "Could not write $1 (uid $(srt_uid), SELinux $_m, context $_c)."
+    if srt_is_root && [ "$_m" = Enforcing ]; then
+        case "$_c" in
+            *magisk*|*su:s0*|*ksu*) srt_err "Even your root context was refused, so the kernel or SELinux policy blocks this file." ;;
+            *) srt_err "You are uid 0, but in the restricted SELinux context '$_c', which is typical of a temporary exploit root shell such as QuestStack's. SELinux is probably blocking the write. Magisk/KernelSU root (context u:r:magisk:s0 or u:r:su:s0) is normally allowed. This project does not switch SELinux to permissive for you." ;;
+        esac
+    fi
 }
 
 # --------------------------------------------------------------- utilities
-SRT_TOOLS="getprop setprop id am pm cmd dumpsys settings oculuspreferences rstest draw_frame su magisk toybox"
+SRT_TOOLS="getprop setprop id am pm cmd dumpsys settings getenforce oculuspreferences rstest draw_frame su magisk ksud apd toybox"
 
 srt_list_tools() {
     for _t in $SRT_TOOLS; do
@@ -184,6 +290,8 @@ srt_parse_action() { # "allowed flags" "$@"
     _allowed=$1; shift
     SRT_ACTION=""
     SRT_ARGS=""
+    SRT_ORIG_ARGS=""
+    for _a in "$@"; do SRT_ORIG_ARGS="$SRT_ORIG_ARGS $(srt_quote "$_a")"; done
     for _a in "$@"; do
         case "$_a" in
             --dry-run) SRT_DRY_RUN=1 ;;

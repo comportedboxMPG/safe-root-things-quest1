@@ -1,0 +1,4 @@
+#!/bin/sh
+# Mock of the Magisk CLI (only -v / -V).
+echo "magisk $*" >> "$MOCK_STATE/calls.log"
+case "$1" in -v) echo "27.0:MAGISK:R" ;; -V) echo 27000 ;; *) exit 1 ;; esac

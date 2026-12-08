@@ -1,3 +1,8 @@
 #!/bin/sh
-# Mock of toybox id: uid from $MOCK_STATE/uid (default 2000 = adb shell).
-if [ "$1" = -u ]; then cat "$MOCK_STATE/uid" 2>/dev/null || echo 2000; else echo "uid=$(cat "$MOCK_STATE/uid" 2>/dev/null || echo 2000)"; fi
+# Mock of toybox id: uid from $MOCK_STATE/uid (default 2000 = adb shell),
+# SELinux context from $MOCK_STATE/selinux_ctx.
+case "$1" in
+  -u) cat "$MOCK_STATE/uid" 2>/dev/null || echo 2000 ;;
+  -Z) cat "$MOCK_STATE/selinux_ctx" 2>/dev/null || echo "u:r:shell:s0" ;;
+  *) echo "uid=$(cat "$MOCK_STATE/uid" 2>/dev/null || echo 2000)" ;;
+esac

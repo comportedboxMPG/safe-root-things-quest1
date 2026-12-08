@@ -51,5 +51,5 @@ srt_led_require
 srt_led_loop_running && srt_die "$SRT_E_GENERAL" "An LED loop is running; stop it with led-rainbow.sh --disable first."
 srt_led_backup
 srt_led_take
-srt_led_set "$1" "$2" "$3"
+srt_led_first_set "$1" "$2" "$3"
 [ "$SRT_DRY_RUN" = 1 ] || srt_info "LED set to $1 $2 $3. Undo with: sh $(basename "$0") --restore"

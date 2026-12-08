@@ -27,9 +27,14 @@ echo "  build:          ${SRT_DEV_BUILD:-?}  (reference final Quest 1 build: $SR
 echo "  security patch: ${SRT_DEV_PATCH:-?}"
 echo "  fingerprint:    ${SRT_DEV_FINGERPRINT:-?}"
 echo "== Root"
-if srt_is_root; then echo "  running as root (uid 0)"
-elif srt_have su; then echo "  not root (uid $(srt_uid)); 'su' exists at $(command -v su) — run root-status.sh --probe-su to test it"
-else echo "  not root (uid $(srt_uid)); no 'su' binary — root-only features unavailable"; fi
+srt_root_method
+case "$SRT_ROOT_METHOD" in
+    root-shell) echo "  root adb shell without su (QuestStack temporary root or adb root; ends at reboot)" ;;
+    su-session) echo "  running as root via ${SRT_ROOT_PROVIDER:-su}" ;;
+    none) echo "  not root (uid $(srt_uid)); no su provider found: root-only features unavailable" ;;
+    *) echo "  not root yet (uid $(srt_uid)); $SRT_ROOT_PROVIDER found: root-only scripts call su for you" ;;
+esac
+echo "  bootloader: $(srt_bootloader_state)   SELinux: $(srt_selinux_mode) ($(srt_selinux_context))"
 echo "== Command-line utilities"
 srt_list_tools
 echo "== System interfaces"

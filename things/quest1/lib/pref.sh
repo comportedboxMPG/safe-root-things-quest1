@@ -32,7 +32,8 @@ Usage: sh $(basename "$0") [--check | --enable | --disable | --restore | --help]
               On its own it previews --enable.
   --help      Show this help.
 
---enable/--disable/--restore need a root shell (adb shell, then su).
+--enable/--disable/--restore need root: a QuestStack root shell works directly;
+with Magisk/KernelSU/APatch the script calls su for you (SRT_NO_SU=1 to stop that).
 Saved originals live in $SRT_STATE_DIR/pref/.
 EOF
     [ "$SRT_PREF_RESTART_SHELL" = 1 ] && echo "Changes restart the Oculus shell ($SRT_SHELL_PKG); the headset is never rebooted."
@@ -92,7 +93,10 @@ srt_pref_read_or_die() {
 }
 
 srt_pref_apply() { # value
-    srt_pref_set "$SRT_PREF_KEY" "$1" || srt_die "$SRT_E_GENERAL" "oculuspreferences --setc failed."
+    if ! srt_pref_set "$SRT_PREF_KEY" "$1"; then
+        srt_write_failed "preference $SRT_PREF_KEY"
+        srt_die "$SRT_E_GENERAL" "oculuspreferences --setc failed."
+    fi
     if [ "$SRT_DRY_RUN" != 1 ]; then
         _now=$(srt_pref_get "$SRT_PREF_KEY") || _now="(unreadable)"
         if [ "$_now" != "$1" ]; then

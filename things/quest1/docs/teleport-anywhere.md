@@ -1,7 +1,7 @@
 # Teleport anywhere in home (Quest 1)
 
 **Script:** [`teleport-anywhere.sh`](../teleport-anywhere.sh) · **Upstream:** [`things/disable_teleport_limit_in_home_environment.md`](../../disable_teleport_limit_in_home_environment.md)
-**Status:** Untested on hardware · **Needs:** existing root, `oculuspreferences`
+**Status:** Untested on hardware · **Needs:** existing root ([any supported method](root-support.md)), `oculuspreferences`
 
 | | |
 |---|---|
@@ -25,7 +25,7 @@ the shell probably ignores the key.
 ```sh
 sh teleport-anywhere.sh --check            # read-only, no root needed
 sh teleport-anywhere.sh --dry-run          # preview --enable
-su
+# root: QuestStack root shell, or Magisk/KernelSU/APatch (su is called for you)
 sh teleport-anywhere.sh --enable
 sh teleport-anywhere.sh --disable
 sh teleport-anywhere.sh --restore          # writes back the saved original value

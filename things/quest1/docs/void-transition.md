@@ -1,7 +1,7 @@
 # Void transition (Quest 1)
 
 **Script:** [`void-transition.sh`](../void-transition.sh) · **Upstream:** [`things/voidtransition.md`](../../voidtransition.md)
-**Status:** Untested on hardware · **Needs:** existing root, `oculuspreferences`
+**Status:** Untested on hardware · **Needs:** existing root ([any supported method](root-support.md)), `oculuspreferences`
 
 | | |
 |---|---|
@@ -25,7 +25,7 @@ the shell probably ignores the key.
 ```sh
 sh void-transition.sh --check            # read-only, no root needed
 sh void-transition.sh --dry-run          # preview --enable
-su
+# root: QuestStack root shell, or Magisk/KernelSU/APatch (su is called for you)
 sh void-transition.sh --enable
 sh void-transition.sh --disable
 sh void-transition.sh --restore          # writes back the saved original value

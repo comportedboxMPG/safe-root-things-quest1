@@ -26,7 +26,7 @@ HOST_TOOLS="cat sed tr grep awk mkdir mv rm dirname basename head tail sleep kil
 
 # ---------------------------------------------------------------- fixtures
 setup() { # test name
-    CUR=$1; unset SRT_LED_RED SRT_LED_MAX_CYCLES SRT_DRAWFRAME_HOLD
+    CUR=$1; unset SRT_LED_RED SRT_LED_MAX_CYCLES SRT_DRAWFRAME_HOLD SRT_NO_SU
     T="$TMPBASE/$(echo "$1" | tr -c 'A-Za-z0-9\n' '_')"
     mkdir -p "$T/bin" "$T/state/prefs" "$T/state/packages" "$T/sys" "$T/srt"
     # Link real binaries (not shell builtins): mksh, like the headset's
@@ -37,7 +37,7 @@ setup() { # test name
         done
     done
     ln -s "$TEST_SHELL" "$T/bin/sh"
-    for m in getprop id oculuspreferences am pm dumpsys; do ln -s "$MOCKS/$m" "$T/bin/$m"; done
+    for m in getprop id oculuspreferences am pm dumpsys getenforce; do ln -s "$MOCKS/$m" "$T/bin/$m"; done
     MOCK_STATE="$T/state"
     export MOCK_STATE
     SRT_SYSFS_ROOT="$T/sys"; SRT_STATE_DIR="$T/srt"
@@ -95,7 +95,7 @@ run() { # script args...
         SRT_SYSFS_ROOT="$SRT_SYSFS_ROOT" SRT_STATE_DIR="$SRT_STATE_DIR" \
         SRT_LED_STEP_DELAY="${SRT_LED_STEP_DELAY:-0}" SRT_LED_MAX_CYCLES="${SRT_LED_MAX_CYCLES:-1}" \
         SRT_LED_INTERVAL="${SRT_LED_INTERVAL:-0}" SRT_DRAWFRAME_HOLD="${SRT_DRAWFRAME_HOLD:-0}" \
-        SRT_DRAWFRAME_MAX_CYCLES=1 SRT_LED_RED="${SRT_LED_RED:-}" \
+        SRT_DRAWFRAME_MAX_CYCLES=1 SRT_LED_RED="${SRT_LED_RED:-}" SRT_NO_SU="${SRT_NO_SU:-}" \
         "$TEST_SHELL" "$Q1/$s" "$@" 2>&1)
     RC=$?
 }
@@ -154,9 +154,12 @@ t "detect lists tools and interfaces"; add_mock rstest; rgb_leds; run detect-dev
 assert_out "rstest"; assert_out "/sys/class/leds: present"; assert_out "/sys/class/thermal: missing"; assert_out "su                 (not found)"
 assert_out "package com.oculus.vrshell: installed"
 
-t "detect root state non-root"; run detect-device.sh; assert_out "not root (uid 2000); no 'su' binary"
-t "detect root state su present"; add_mock su; run detect-device.sh; assert_out "'su' exists"
-t "detect root state root"; as_root; run detect-device.sh; assert_out "running as root"
+t "detect root state non-root"; run detect-device.sh; assert_out "not root (uid 2000); no su provider found"
+t "detect root state su present"; add_mock su; run detect-device.sh; assert_out "root-only scripts call su for you"
+t "detect root state magisk"; add_mock su magisk; run detect-device.sh; assert_out "Magisk 27.0:MAGISK:R found"
+t "detect root state root shell"; as_root; run detect-device.sh; assert_out "root adb shell without su"
+t "detect root state su session"; as_root; add_mock su; run detect-device.sh; assert_out "running as root via su"
+t "detect selinux and bootloader"; run detect-device.sh; assert_out "bootloader: unlocked"; assert_out "SELinux: Enforcing (u:r:shell:s0)"
 
 # ============================================================== firmware
 echo "[unsupported firmware]"
@@ -174,10 +177,10 @@ for spec in $PREF_FEATURES; do
     IFS=:; set -- $spec; unset IFS
     t "non-root enable refused $1"; add_mock su; pref "$2" "$( [ "$3" = true ] && echo false || echo true)"
     before=$(pref_val "$2"); run "$1.sh" --enable
-    assert_rc 5; assert_out "needs root"; assert_eq "$(pref_val "$2")" "$before" "pref unchanged"; assert_not_called "--setc"
+    assert_rc 5; assert_out "did not grant root"; assert_eq "$(pref_val "$2")" "$before" "pref unchanged"; assert_not_called "--setc"
     t "non-root check allowed $1"; pref "$2" false; run "$1.sh" --check; assert_rc 0; assert_out "$2 = false"; assert_out "Not root"
 done
-t "non-root without su explains"; pref panel_scaling false; run panel-scaling.sh --enable; assert_rc 5; assert_out "already rooted"
+t "non-root without su explains"; pref panel_scaling false; run panel-scaling.sh --enable; assert_rc 5; assert_out "This project does not install one"
 t "non-root led check"; rgb_leds; run led-rainbow.sh --check; assert_rc 0; assert_out "Using: red=red"
 t "non-root led enable refused"; rgb_leds; run led-color.sh --enable 1 2 3; assert_rc 5; assert_eq "$(led_val red)" 0 "led"
 t "non-root floating bar refused"; echo com.oculus.panelapp.controlbar.ControlBarPanelService > "$MOCK_STATE/known_components"
@@ -233,6 +236,47 @@ t "perf-info empty sysfs"; run perf-info.sh; assert_rc 0; assert_out "unavailabl
 t "root-status not rooted"; run root-status.sh; assert_rc 5; assert_out "NOT ROOTED"
 t "root-status su denies"; add_mock su; run root-status.sh --probe-su; assert_rc 5
 t "root-status su grants"; add_mock su; touch "$MOCK_STATE/su_grants"; run root-status.sh --probe-su; assert_rc 0; assert_out "ROOT AVAILABLE via su"
+
+# ============================================================ root methods
+echo "[root methods: QuestStack root shell, Magisk, KernelSU, su]"
+t "magisk auto-elevates"; add_mock su magisk; touch "$MOCK_STATE/su_grants"; pref panel_scaling false
+run panel-scaling.sh --enable; assert_rc 0; assert_out "Asking Magisk 27.0:MAGISK:R for root"
+assert_called "su -c SRT_ELEVATED=1"; assert_eq "$(pref_val panel_scaling)" true "pref via su"
+assert_eq "$(cat "$SRT_STATE_DIR/pref/panel_scaling")" false "backup via su"; assert_eq "$(cat "$MOCK_STATE/uid")" 2000 "uid back"
+t "magisk restore via su"; add_mock su magisk; touch "$MOCK_STATE/su_grants"; pref hulk_x 1; pref ocui_hulk_ui_enabled true
+run hulk-ui.sh --disable; run hulk-ui.sh --restore; assert_rc 0; assert_eq "$(pref_val ocui_hulk_ui_enabled)" true "restored via su"
+t "su forwards args and env"; add_mock su; touch "$MOCK_STATE/su_grants"; make_led "led r" 0; make_led green 0; make_led blue 0
+SRT_LED_RED="led r" run led-color.sh --enable 10 20 30; assert_rc 0; assert_eq "$(led_val "led r")" 10 "red via su"; assert_eq "$(led_val blue)" 30 "blue via su"
+t "su led loop restores"; add_mock su magisk; touch "$MOCK_STATE/su_grants"; make_led red 3; make_led green 4; make_led blue 5
+run led-rainbow.sh --enable; assert_rc 0; assert_eq "$(led_val red)$(led_val green)$(led_val blue)" 345 "restored via su"
+t "su dry-run does not elevate"; add_mock su magisk; touch "$MOCK_STATE/su_grants"; pref panel_scaling false
+run panel-scaling.sh --dry-run; assert_rc 0; assert_not_called "su -c"
+t "su check does not elevate"; add_mock su magisk; touch "$MOCK_STATE/su_grants"; pref panel_scaling false
+run panel-scaling.sh --check; assert_rc 0; assert_not_called "su -c"
+t "su denied"; add_mock su magisk; pref panel_scaling false
+run panel-scaling.sh --enable; assert_rc 5; assert_out "Magisk 27.0:MAGISK:R did not grant root"; assert_eq "$(pref_val panel_scaling)" false "unchanged"
+t "SRT_NO_SU respected"; add_mock su; touch "$MOCK_STATE/su_grants"; pref panel_scaling false
+SRT_NO_SU=1 run panel-scaling.sh --enable; assert_rc 5; assert_out "SRT_NO_SU=1"; assert_not_called "su -c"
+t "questStack root shell works"; as_root; pref panel_scaling false
+run panel-scaling.sh --enable; assert_rc 0; assert_eq "$(pref_val panel_scaling)" true "pref"; assert_not_called "su "
+t "unlocked no root explains"; pref panel_scaling false; run panel-scaling.sh --enable
+assert_rc 5; assert_out "bootloader is unlocked"; assert_out "QuestStack's root shell is temporary"
+t "locked no root"; setprop_mock ro.boot.flash.locked 1; setprop_mock ro.boot.verifiedbootstate green; pref panel_scaling false
+run panel-scaling.sh --enable; assert_rc 5; assert_out "no su binary was found"
+if [ "$(id -u)" != 0 ]; then
+    t "root shell led write refused (SELinux)"; as_root; rgb_leds; make_led red 7 "[none]"; chmod 444 "$T/sys/sys/class/leds/red/brightness"
+    run led-color.sh --enable 255 255 255; assert_rc 1; assert_out "restricted SELinux context 'u:r:shell:s0'"
+    assert_out "nothing was left changed"; assert_eq "$(led_val green)" 0 "green not left changed"; assert_no_file "$SRT_STATE_DIR/led/green.brightness"
+    t "magisk context write refused"; as_root; echo "u:r:magisk:s0" > "$MOCK_STATE/selinux_ctx"; rgb_leds; chmod 444 "$T/sys/sys/class/leds/green/brightness"
+    run led-rainbow.sh --enable; assert_rc 1; assert_out "Even your root context was refused"; assert_no_file "$SRT_STATE_DIR/led/loop.pid"
+fi
+t "root-status root shell"; as_root; run root-status.sh; assert_rc 0; assert_out "ROOT SHELL without su"; assert_out "QuestStack"; assert_out "SELinux is Enforcing"
+t "root-status magisk"; add_mock su magisk; run root-status.sh; assert_rc 0; assert_out "root provider:     Magisk 27.0:MAGISK:R"
+t "root-status magisk probe"; add_mock su magisk; touch "$MOCK_STATE/su_grants"; run root-status.sh --probe-su; assert_rc 0; assert_out "ROOT AVAILABLE via Magisk"
+t "root-status kernelsu"; add_mock su; mkdir -p "$T/sys/data/adb"; touch "$T/sys/data/adb/ksud"; run root-status.sh; assert_out "root provider:     KernelSU"
+t "root-status apatch"; add_mock su; mkdir -p "$T/sys/data/adb"; touch "$T/sys/data/adb/apd"; run root-status.sh; assert_out "root provider:     APatch"
+t "root-status su session"; as_root; add_mock su magisk; run root-status.sh; assert_rc 0; assert_out "ROOT (this shell is uid 0, via Magisk"
+t "root-status unlocked unrooted"; run root-status.sh; assert_rc 5; assert_out "NOT ROOTED, bootloader unlocked"
 
 # ================================================================ dry-run
 echo "[dry-run behaviour]"

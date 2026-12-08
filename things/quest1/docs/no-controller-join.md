@@ -1,7 +1,7 @@
 # No controller requirement (Quest 1)
 
 **Script:** [`no-controller-join.sh`](../no-controller-join.sh) · **Upstream:** [`things/nocontrollerjoin.md`](../../nocontrollerjoin.md)
-**Status:** Untested on hardware · **Needs:** existing root, `oculuspreferences`
+**Status:** Untested on hardware · **Needs:** existing root ([any supported method](root-support.md)), `oculuspreferences`
 
 | | |
 |---|---|
@@ -25,7 +25,7 @@ the shell probably ignores the key.
 ```sh
 sh no-controller-join.sh --check            # read-only, no root needed
 sh no-controller-join.sh --dry-run          # preview --enable
-su
+# root: QuestStack root shell, or Magisk/KernelSU/APatch (su is called for you)
 sh no-controller-join.sh --enable
 sh no-controller-join.sh --disable
 sh no-controller-join.sh --restore          # writes back the saved original value

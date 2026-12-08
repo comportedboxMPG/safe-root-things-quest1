@@ -1,7 +1,7 @@
 # Panel scaling (Quest 1)
 
 **Script:** [`panel-scaling.sh`](../panel-scaling.sh) · **Upstream:** [`things/fixed_panels.md`](../../fixed_panels.md)
-**Status:** Untested on hardware · **Needs:** existing root, `oculuspreferences`
+**Status:** Untested on hardware · **Needs:** existing root ([any supported method](root-support.md)), `oculuspreferences`
 
 | | |
 |---|---|
@@ -25,7 +25,7 @@ the shell probably ignores the key.
 ```sh
 sh panel-scaling.sh --check            # read-only, no root needed
 sh panel-scaling.sh --dry-run          # preview --enable
-su
+# root: QuestStack root shell, or Magisk/KernelSU/APatch (su is called for you)
 sh panel-scaling.sh --enable
 sh panel-scaling.sh --disable
 sh panel-scaling.sh --restore          # writes back the saved original value
